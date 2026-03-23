@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>万兴集团 - 发票生成</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: #f0f0f0; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { color: #333; margin-bottom: 20px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { padding: 12px 24px; background: #ddd; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; }
+        .tab-btn.active { background: #0066cc; color: white; }
+        .tab { display: none; background: white; padding: 20px; border-radius: 10px; }
+        .tab.active { display: block; }
+        .upload-box { border: 3px dashed #0066cc; padding: 40px; text-align: center; border-radius: 10px; cursor: pointer; }
+        .upload-box:hover { background: #f5f9ff; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+        th { background: #f5f5f5; }
+        tr:hover { background: #f9f9f9; }
+        .btn { padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; margin: 5px; }
+        .btn-blue { background: #0066cc; color: white; }
+        .btn-green { background: #28a745; color: white; }
+        .btn-red { background: #dc3545; color: white; }
+        input, select { padding: 8px; border: 1px solid #ddd; border-radius: 5px; margin: 5px; }
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: linear-gradient(135deg, #0066cc, #0099ff); color: white; padding: 20px; border-radius: 10px; text-align: center; }
+        .stat-card h2 { font-size: 2em; }
+        .preview { border: 1px solid #ddd; padding: 20px; margin-top: 10px; font-family: 'Times New Roman', serif; background: #fffef0; }
+        .invoice-list { max-height: 300px; overflow-y: auto; border: 1px solid #ddd; }
+        .invoice-item { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; }
+        .invoice-item:hover { background: #f5f9ff; }
+        .invoice-item.selected { background: #e6f2ff; border-left: 3px solid #0066cc; }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 15px 25px; border-radius: 5px; color: white; z-index: 9999; }
+        .toast-success { background: #28a745; }
+        .toast-error { background: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📋 万兴集团发票生成系统</h1>
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('dashboard')">📊 仪表盘</button>
+            <button class="tab-btn" onclick="showTab('upload')">📁 上传 Excel</button>
+            <button class="tab-btn" onclick="showTab('list')">📄 发票列表</button>
+            <button class="tab-btn" onclick="showTab('generate')">✏️ 生成文档</button>
+        </div>
+        
+        <!-- 仪表盘 -->
+        <div id="dashboard" class="tab active">
+            <h2>数据统计</h2>
+            <br>
+            <div class="stats">
+                <div class="stat-card"><h2 id="stat1">0</h2><p>发票总数</p></div>
+                <div class="stat-card"><h2 id="stat2">0</h2><p>出口国家</p></div>
+                <div class="stat-card"><h2 id="stat3">0</h2><p>总数量 (MT)</p></div>
+                <div class="stat-card"><h2 id="stat4">$0</h2><p>总金额</p></div>
+            </div>
+            <h3>最近上传</h3>
+            <div id="recent"></div>
+        </div>
+        
+        <!-- 上传 -->
+        <div id="upload" class="tab">
+            <h2>上传 Excel 计划表</h2>
+            <br>
+            <div class="upload-box" onclick="document.getElementById('file').click()">
+                <p style="font-size:50px;">📂</p>
+                <h3>点击选择 Excel 文件</h3>
+                <p>支持格式：.xlsx</p>
+            </div>
+            <input type="file" id="file" accept=".xlsx" style="display:none" onchange="fileSelected()">
+            <p id="filename" style="margin:10px 0; color:#666;"></p>
+            <button class="btn btn-blue" onclick="parseExcel()">开始解析</button>
+        </div>
+        
+        <!-- 列表 -->
+        <div id="list" class="tab">
+            <h2>发票列表</h2>
+            <br>
+            <input type="text" id="search" placeholder="搜索发票号、客户..." oninput="renderTable()" style="width:300px;">
+            <select id="countryFilter" onchange="renderTable()"><option value="">所有国家</option></select>
+            <button class="btn btn-green" onclick="exportData()">📥 导出 Excel</button>
+            <table>
+                <thead><tr><th>发票号</th><th>国家</th><th>客户</th><th>数量 (MT)</th><th>金额</th><th>操作</th></tr></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+        
+        <!-- 生成 -->
+        <div id="generate" class="tab">
+            <h2>生成文档</h2>
+            <br>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+                <div>
+                    <h3>选择发票</h3>
+                    <input type="text" placeholder="搜索..." oninput="updateList()" id="genSearch" style="width:100%;">
+                    <div class="invoice-list" id="invoiceList"></div>
+                </div>
+                <div>
+                    <h3>选项</h3>
+                    <label><input type="checkbox" id="genCI" checked> 商业发票</label><br>
+                    <label><input type="checkbox" id="genPL" checked> 装箱单</label><br><br>
+                    <label>公司：</label>
+                    <select id="company">
+                        <option value="1">LAIWU MANHING VEGETABLES FRUITS AND PROVISIONS PROCESSING CO.,LTD.</option>
+                        <option value="2">LAIWU MANHING VEGETABLES FRUITS CORPORATION</option>
+                    </select><br><br>
+                    <button class="btn btn-blue" onclick="generate()">生成文档</button>
+                    <h3>预览</h3>
+                    <div class="preview" id="preview"></div>
+                    <button class="btn btn-green" onclick="download()">📥 下载文档</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="toast"></div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        let invoices = [], settings = {}, selected = null;
+        
+        // 初始化
+        window.onload = function() {
+            const data = localStorage.getItem('wanxing_invoices');
+            if (data) invoices = JSON.parse(data);
+            updateStats();
+        };
+        
+        function showTab(id) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.target.classList.add('active');
+            if (id === 'list') renderTable();
+            if (id === 'generate') updateList();
+            if (id === 'dashboard') updateStats();
+        }
+        
+        function fileSelected() {
+            const f = document.getElementById('file').files[0];
+            if (f) document.getElementById('filename').textContent = '已选择：' + f.name;
+        }
+        
+        function parseExcel() {
+            const f = document.getElementById('file').files[0];
+            if (!f) { showToast('请选择文件', 'error'); return; }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const wb = XLSX.read(e.target.result, {type:'array'});
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws, {header:1});
+                    
+                    let count = 0;
+                    for (let i = 4; i < rows.length; i++) {
+                        const row = rows[i];
+                        if (!row || row.length < 10) continue;
+                        const invNo = row[9] ? String(row[9]).trim() : '';
+                        if (!invNo.startsWith('ALMH')) continue;
+                        
+                        const inv = {
+                            invoice_no: invNo.replace('改为','-').replace('此发票号锁定','').trim(),
+                            buyer_code: row[4] || null,
+                            sc_no: row[5] || null,
+                            company: row[6] || null,
+                            week: row[7] || null,
+                            product: row[8] || null,
+                            country: row[10] || null,
+                            port: row[11] || null,
+                            customer: row[12] || null,
+                            consignee: row[13] || null,
+                            spec: row[26] || null,
+                            packing: row[27] || null,
+                            qty_mt: parseNum(row[45]),
+                            price: parseNum(row[43]),
+                            amount: parseNum(row[46])
+                        };
+                        if (!inv.amount && inv.qty_mt && inv.price) inv.amount = inv.qty_mt * inv.price;
+                        
+                        if (!invoices.find(x => x.invoice_no === inv.invoice_no)) {
+                            invoices.push(inv);
+                            count++;
+                        }
+                    }
+                    
+                    localStorage.setItem('wanxing_invoices', JSON.stringify(invoices));
+                    showToast('导入 ' + count + ' 条数据', 'success');
+                    updateStats();
+                } catch (err) {
+                    showToast('解析失败：' + err.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(f);
+        }
+        
+        function parseNum(v) {
+            if (!v) return null;
+            if (typeof v === 'number') return v;
+            const s = String(v).replace(/,/g,'');
+            const m = s.match(/[\d.]+/);
+            return m ? parseFloat(m[0]) : null;
+        }
+        
+        function updateStats() {
+            document.getElementById('stat1').textContent = invoices.length;
+            const countries = [...new Set(invoices.map(i=>i.country).filter(Boolean))];
+            document.getElementById('stat2').textContent = countries.length;
+            const qty = invoices.reduce((s,i)=>s+(i.qty_mt||0),0);
+            document.getElementById('stat3').textContent = qty.toFixed(2);
+            const amt = invoices.reduce((s,i)=>s+(i.amount||0),0);
+            document.getElementById('stat4').textContent = '$' + amt.toLocaleString();
+            
+            const recent = document.getElementById('recent');
+            recent.innerHTML = invoices.length ? '<p>共 ' + invoices.length + ' 条发票数据</p>' : '<p style="color:#999">暂无数据，请上传 Excel 文件</p>';
+        }
+        
+        function renderTable() {
+            const search = document.getElementById('search').value.toLowerCase();
+            const country = document.getElementById('countryFilter').value;
+            
+            // 更新国家过滤
+            const countries = [...new Set(invoices.map(i=>i.country).filter(Boolean))];
+            const cf = document.getElementById('countryFilter');
+            if (cf.options.length === 1) {
+                countries.forEach(c => {
+                    const o = document.createElement('option');
+                    o.value = c; o.textContent = c;
+                    cf.appendChild(o);
+                });
+            }
+            
+            let filtered = invoices.filter(i => {
+                const ok1 = !search || i.invoice_no.toLowerCase().includes(search) || (i.customer||'').toLowerCase().includes(search);
+                const ok2 = !country || i.country === country;
+                return ok1 && ok2;
+            });
+            
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = filtered.map(i => `
+                <tr>
+                    <td>${i.invoice_no}</td>
+                    <td>${i.country||'-'}</td>
+                    <td>${i.customer||'-'}</td>
+                    <td>${i.qty_mt ? i.qty_mt.toFixed(3) : '-'}</td>
+                    <td>$${i.amount ? i.amount.toLocaleString() : '0'}</td>
+                    <td><button class="btn btn-blue" onclick="selectForGen('${i.invoice_no}')">选择</button></td>
+                </tr>
+            `).join('');
+        }
+        
+        function selectForGen(no) {
+            selected = invoices.find(i => i.invoice_no === no);
+            showToast('已选择 ' + no, 'success');
+            showTab('generate');
+        }
+        
+        function updateList() {
+            const s = document.getElementById('genSearch').value.toLowerCase();
+            const filtered = invoices.filter(i => !s || i.invoice_no.toLowerCase().includes(s) || (i.customer||'').toLowerCase().includes(s));
+            
+            document.getElementById('invoiceList').innerHTML = filtered.map(i => `
+                <div class="invoice-item ${selected && selected.invoice_no===i.invoice_no ? 'selected' : ''}" 
+                     onclick="selectInvoice('${i.invoice_no}')">
+                    <strong>${i.invoice_no}</strong> | ${i.country||'-'} | ${i.customer||'-'}
+                </div>
+            `).join('');
+        }
+        
+        function selectInvoice(no) {
+            selected = invoices.find(i => i.invoice_no === no);
+            updateList();
+            showToast('已选择 ' + no, 'success');
+        }
+        
+        function generate() {
+            if (!selected) { showToast('请先选择发票', 'error'); return; }
+            const ci = document.getElementById('genCI').checked;
+            const pl = document.getElementById('genPL').checked;
+            if (!ci && !pl) { showToast('请至少选择一种文档', 'error'); return; }
+            
+            const company = document.getElementById('company').value === '1' 
+                ? 'LAIWU MANHING VEGETABLES FRUITS AND PROVISIONS PROCESSING CO.,LTD.'
+                : 'LAIWU MANHING VEGETABLES FRUITS CORPORATION';
+            const address = 'NO.8,WANXING ROAD,YANGZHUANG LAIWU SHANDONG,CHINA';
+            const i = selected;
+            const date = new Date().toLocaleDateString('en-US', {month:'short',day:'2-digit',year:'numeric'}).replace(',','');
+            
+            let html = '<div style="font-family:\'Times New Roman\',serif;max-width:800px;">';
+            
+            if (ci) {
+                html += `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:20px;margin-bottom:20px;">
+                    <h1>COMMERCIAL INVOICE</h1><p>${company}</p><p>${address}</p></div>`;
+                html += `<p><strong>TO:</strong> ${i.customer||i.consignee||'TO ORDER'}</p>`;
+                html += `<p><strong>INV NO:</strong> ${i.invoice_no} &nbsp;&nbsp; <strong>DATE:</strong> ${date}</p>`;
+                html += `<p><strong>PORT OF LOADING:</strong> QINGDAO</p>`;
+                html += `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
+                    <tr style="background:#f0f0f0;"><th style="border:1px solid #000;padding:8px;">DESCRIPTION</th>
+                    <th style="border:1px solid #000;padding:8px;">QTY (MT)</th>
+                    <th style="border:1px solid #000;padding:8px;">UNIT PRICE</th>
+                    <th style="border:1px solid #000;padding:8px;">AMOUNT</th></tr>
+                    <tr><td style="border:1px solid #000;padding:8px;">${i.product||'FRESH GINGER'}<br>SIZE: ${i.spec||'200G+'}</td>
+                    <td style="border:1px solid #000;padding:8px;text-align:center;">${i.qty_mt||'-'}</td>
+                    <td style="border:1px solid #000;padding:8px;text-align:center;">USD ${i.price||'-'}/MT</td>
+                    <td style="border:1px solid #000;padding:8px;text-align:center;">USD ${i.amount?(i.amount).toFixed(2):'-'}</td></tr>
+                </table>`;
+                html += `<p><strong>TOTAL: USD ${i.amount?(i.amount).toFixed(2):'-'}</strong></p>`;
+                html += `<p>WE HEREBY CERTIFY THAT THE MERCHANDISE IS OF CHINA ORIGIN.</p><br><br>`;
+            }
+            
+            if (pl) {
+                const cartons = i.qty_mt ? Math.round(i.qty_mt * 1000 / 20) : 0;
+                const nw = i.qty_mt ? (i.qty_mt * 1000).toFixed(0) : 0;
+                const gw = i.qty_mt ? Math.round(i.qty_mt * 1000 * 1.08) : 0;
+                
+                html += `<div style="page-break-before:always;text-align:center;border-bottom:2px solid #000;padding-bottom:20px;margin-bottom:20px;">
+                    <h1>PACKING LIST</h1><p>${company}</p><p>${address}</p></div>`;
+                html += `<p><strong>TO:</strong> ${i.customer||i.consignee||'TO ORDER'}</p>`;
+                html += `<p><strong>INV NO:</strong> ${i.invoice_no} &nbsp;&nbsp; <strong>DATE:</strong> ${date}</p>`;
+                html += `<table style="width:100%;border-collapse:collapse;margin:20px 0;">
+                    <tr style="background:#f0f0f0;"><th style="border:1px solid #000;padding:8px;">DESCRIPTION</th>
+                    <th style="border:1px solid #000;padding:8px;">QTY</th>
+                    <th style="border:1px solid #000;padding:8px;">N.W.</th>
+                    <th style="border:1px solid #000;padding:8px;">G.W.</th></tr>
+                    <tr><td style="border:1px solid #000;padding:8px;">${i.product||'FRESH GINGER'}<br>SIZE: ${i.spec||'200G+'}</td>
+                    <td style="border:1px solid #000;padding:8px;text-align:center;">${i.qty_mt||'-'} MTS</td>
+                    <td style="border:1px solid #000;padding:8px;text-align:center;">${nw} KGS</td>
+                    <td style="border:1px solid #000;padding:8px;text-align:center;">${gw} KGS</td></tr>
+                </table>`;
+                html += `<p><strong>TOTAL: ${cartons} CARTONS ONLY</strong></p>`;
+            }
+            
+            html += '</div>';
+            document.getElementById('preview').innerHTML = html;
+            showToast('文档已生成', 'success');
+        }
+        
+        function download() {
+            const content = document.getElementById('preview').innerHTML;
+            if (!content) { showToast('请先生成文档', 'error'); return; }
+            
+            const blob = new Blob(['\ufeff', content], {type:'text/html'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = (selected ? selected.invoice_no : 'document') + '.html';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('下载成功', 'success');
+        }
+        
+        function exportData() {
+            if (!invoices.length) { showToast('无数据可导出', 'error'); return; }
+            
+            const wb = XLSX.utils.book_new();
+            const data = invoices.map(i => ({
+                发票号：i.invoice_no, 买方代码：i.buyer_code, SC_LC_NO: i.sc_no, 
+                客户名称：i.customer, 收货人：i.consignee, 国家：i.country, 目的港：i.port,
+                品名：i.product, 规格：i.spec, 包装：i.packing, 数量_MT: i.qty_mt, 单价：i.price, 金额：i.amount
+            }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            XLSX.utils.book_append_sheet(wb, ws, '发票数据');
+            XLSX.writeFile(wb, '万兴集团发票数据.xlsx');
+            showToast('导出成功', 'success');
+        }
+        
+        function showToast(msg, type) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast ' + (type==='success'?'toast-success':'toast-error');
+            setTimeout(() => t.textContent = '', 3000);
+        }
+    </script>
+</body>
+</html>

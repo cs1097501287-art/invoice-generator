@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Invoice Generator</title>
+<style>
+body{font-family:Helvetica,Arial,sans-serif;margin:20px;background:#f0f0f0}
+.c{max-width:1400px;margin:0 auto;background:#fff;padding:20px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+h1{color:#333;border-bottom:2px solid #069;padding-bottom:10px}
+.tb{display:none}
+.tb.a{display:block}
+.tbs{overflow:hidden;margin-bottom:15px}
+.tbs button{float:left;padding:10px 20px;margin-right:3px;border:none;background:#ddd;cursor:pointer;border-radius:5px 5px 0 0;font-size:14px}
+.tbs button.a{background:#069;color:#fff}
+.btn{padding:8px 15px;border:none;border-radius:4px;cursor:pointer;margin:3px;font-size:13px}
+.b1{background:#069;color:#fff}
+.b2{background:#293;color:#fff}
+.b3{background:#d33;color:#fff}
+.b4{background:#f93;color:#fff}
+.b5{background:#93d;color:#fff}
+input,select,textarea{padding:6px;margin:3px;border:1px solid #ccc;border-radius:4px;font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:8px;border:1px solid #ddd;text-align:left;font-size:13px}
+th{background:#f5f5f5}
+.up{border:3px dashed #069;padding:40px;text-align:center;border-radius:8px;cursor:pointer}
+.up:hover{background:#f0f8ff}
+.st{display:flex;gap:15px;margin:15px 0}
+.sd{flex:1;background:linear-gradient(135deg,#069,#09f);color:#fff;padding:15px;border-radius:6px;text-align:center}
+.sd h2{font-size:1.8em;margin:5px 0}
+.pr{border:1px solid #ccc;padding:15px;margin-top:10px;background:#fffef0;font-family:Georgia,serif;max-height:400px;overflow:auto}
+.il{max-height:200px;overflow:auto;border:1px solid #ddd}
+.it{padding:8px;border-bottom:1px solid #eee;cursor:pointer}
+.it:hover{background:#f0f8ff}
+.it.s{background:#e6f2ff;border-left:3px solid #069}
+.ts{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:4px;color:#fff;z-index:9999;display:none}
+.ts.k{background:#293;display:block}
+.ts.e{background:#d33;display:block}
+.ed{border:1px solid #069;background:#fff;padding:4px;width:100%}
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:none;z-index:1000}
+.modal.a{display:block}
+.mc{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;padding:20px;border-radius:8px;max-width:800px;width:90%;max-height:80%;overflow:auto}
+.mc h3{margin-top:0;border-bottom:1px solid #ddd;padding-bottom:10px}
+.cl{display:inline-block;width:48%;vertical-align:top}
+</style>
+</head>
+<body>
+<div class="c">
+<h1>📋 Invoice Generator System</h1>
+
+<div class="tbs">
+<button class="a" id="b1" onclick="go(1)">📊 Dashboard</button>
+<button id="b2" onclick="go(2)">📁 Upload</button>
+<button id="b3" onclick="go(3)">📄 List</button>
+<button id="b5" onclick="go(5)">✏️ Edit</button>
+<button id="b4" onclick="go(4)">📝 Generate</button>
+</div>
+
+<div id="t1" class="tb a">
+<h2>Statistics</h2>
+<div class="st">
+<div class="sd"><h2 id="n1">0</h2>Invoices</div>
+<div class="sd"><h2 id="n2">0</h2>Countries</div>
+<div class="sd"><h2 id="n3">0</h2>Quantity (MT)</div>
+<div class="sd"><h2 id="n4">$0</h2>Amount</div>
+</div>
+<p id="info" style="color:#666">Please upload Excel file to start</p>
+</div>
+
+<div id="t2" class="tb">
+<h2>Upload Excel File</h2>
+<div class="up" onclick="document.getElementById('fi').click()">
+<p style="font-size:50px">📂</p>
+<h3>Click to Select File</h3>
+<p>.xlsx format</p>
+</div>
+<input type="file" id="fi" accept=".xlsx" style="display:none" onchange="ff()">
+<p id="fn" style="margin:10px 0;color:#666"></p>
+<button class="btn b1" onclick="rd()">Start Parsing</button>
+</div>
+
+<div id="t3" class="tb">
+<h2>Invoice List</h2>
+<input type="text" id="se" placeholder="Search..." oninput="tb()" style="width:200px">
+<select id="ct" onchange="tb()"><option value="">All Countries</option></select>
+<button class="btn b2" onclick="ex()">📥 Export Excel</button>
+<button class="btn b4" onclick="expHTML()">📄 Export HTML</button>
+<button class="btn b3" onclick="del()">🗑️ Delete Selected</button>
+<table><thead><tr><th><input type="checkbox" id="ca" onchange="sa(this.checked)"></th><th>Invoice No</th><th>Country</th><th>Customer</th><th>Qty (MT)</th><th>Unit Price</th><th>Amount</th><th>Action</th></tr></thead>
+<tbody id="bd"></tbody></table>
+</div>
+
+<div id="t5" class="tb">
+<h2>Edit Invoice Data</h2>
+<p style="color:#666">Click any cell to edit, auto-save after editing</p>
+<table><thead><tr><th>Invoice No</th><th>Country</th><th>Customer</th><th>Product</th><th>Spec</th><th>Qty (MT)</th><th>Unit Price</th><th>Amount</th><th>Action</th></tr></thead>
+<tbody id="ed"></tbody></table>
+</div>
+
+<div id="t4" class="tb">
+<h2>Generate Documents</h2>
+<div style="display:flex;gap:15px">
+<div class="cl">
+<h3>Invoices</h3>
+<input type="text" placeholder="Search..." oninput="ul()" id="gs" style="width:100%">
+<div class="il" id="iv"></div>
+<h3>Options</h3>
+<label><input type="checkbox" id="cb1" checked> Commercial Invoice</label><br>
+<label><input type="checkbox" id="cb2" checked> Packing List</label><br><br>
+Company: <select id="co">
+<option value="1">LAIWU MANHING VEGETABLES FRUITS AND PROVISIONS PROCESSING CO.,LTD.</option>
+<option value="2">LAIWU MANHING VEGETABLES FRUITS CORPORATION</option>
+</select><br>
+Address: <input type="text" id="ad" value="NO.8,WANXING ROAD,YANGZHUANG LAIWU SHANDONG,CHINA" style="width:100%"><br>
+Port: <input type="text" id="po" value="QINGDAO" style="width:150px"><br><br>
+<button class="btn b1" onclick="gn()">Generate</button>
+</div>
+<div class="cl">
+<h3>Preview</h3>
+<div class="pr" id="pv"></div>
+<div style="margin-top:10px">
+<button class="btn b2" onclick="dl()">📥 Word</button>
+<button class="btn b4" onclick="dlpdf()">📥 PDF</button>
+<button class="btn b5" onclick="dlExcel()">📊 Excel</button>
+<button class="btn b1" onclick="cp()">📋 Copy</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div id="ts"></div>
+
+<div class="modal" id="em">
+<div class="mc">
+<h3>Edit Invoice</h3>
+<div id="ec"></div>
+<button class="btn b1" onclick="sv()">💾 Save</button>
+<button class="btn b3" onclick="document.getElementById('em').className='modal'">Cancel</button>
+</div>
+</div>
+
+<script>
+var d=[],sel=null,ede=null,cks={};
+
+function init(){
+var s=localStorage.getItem('wx');
+if(s)d=JSON.parse(s);
+up();
+}
+
+function go(n){
+for(var i=1;i<=5;i++){
+document.getElementById('t'+i).className='tb';
+document.getElementById('b'+i).className='';
+}
+document.getElementById('t'+n).className='tb a';
+document.getElementById('b'+n).className='a';
+if(n===1)up();
+if(n===3)tb();
+if(n===4)ul();
+if(n===5)edtb();
+}
+
+function ff(){
+var f=document.getElementById('fi').files[0];
+if(f)document.getElementById('fn').textContent=f.name;
+}
+
+function rd(){
+var f=document.getElementById('fi').files[0];
+if(!f){show('Please select file','e');return;}
+var r=new FileReader();
+r.onload=function(e){
+try{
+var a=new Uint8Array(e.target.result);
+var w=XLSX.read(a,{type:'array'});
+var s=w.Sheets[w.SheetNames[0]];
+var j=XLSX.utils.sheet_to_json(s,{header:1});
+var c=0;
+for(var i=4;i<j.length;i++){
+var row=j[i];
+if(!row||row.length<10)continue;
+var no=row[9]?String(row[9]).trim():'';
+if(!no||no.indexOf('ALMH')!==0)continue;
+function v(x){return x<row.length&&row[x]?String(row[x]).trim():null;}
+function n(x){var s=v(x);if(!s)return null;var m=String(s).replace(/,/g,'').match(/[0-9.]+/);return m?parseFloat(m[0]):null;}
+var o={no:no.replace('改为','-'),bc:v(4),sc:v(5),co:v(6),wk:v(7),pr:v(8),ct:v(10),pt:v(11),cu:v(12),cn:v(13),sp:v(26),pk:v(27),qm:n(45),prc:n(43),am:n(46)};
+if(!o.am&&o.qm&&o.prc)o.am=o.qm*o.prc;
+var e=false;
+for(var k=0;k<d.length;k++)if(d[k].no===o.no){e=true;break;}
+if(!e){d.push(o);c++;}
+}
+localStorage.setItem('wx',JSON.stringify(d));
+show('Imported '+c+' invoices','k');
+up();
+}catch(x){show('Error: '+x.message,'e');}
+};
+r.readAsArrayBuffer(f);
+}
+
+function up(){
+document.getElementById('n1').textContent=d.length;
+var c={},q=0,a=0;
+for(var i=0;i<d.length;i++){if(d[i].ct)c[d[i].ct]=1;q+=d[i].qm||0;a+=d[i].am||0;}
+document.getElementById('n2').textContent=Object.keys(c).length;
+document.getElementById('n3').textContent=q.toFixed(1);
+document.getElementById('n4').textContent='$'+Math.round(a).toLocaleString();
+document.getElementById('info').textContent=d.length?d.length+' invoices':'Please upload Excel file';
+}
+
+function tb(){
+var s=document.getElementById('se').value.toLowerCase();
+var f=document.getElementById('ct');
+if(f.options.length===1){
+var x={};
+for(var i=0;i<d.length;i++)if(d[i].ct)x[d[i].ct]=1;
+for(var k in x){var o=document.createElement('option');o.value=k;o.textContent=k;f.appendChild(o);}
+}
+var ct=f.value,b=document.getElementById('bd'),h='';
+for(var i=0;i<d.length;i++){
+var o=d[i];
+var ok1=!s||o.no.toLowerCase().indexOf(s)>=0||(o.cu||'').toLowerCase().indexOf(s)>=0;
+var ok2=!ct||o.ct===ct;
+if(ok1&&ok2){
+h+='<tr><td><input type="checkbox" class="ck" value="'+o.no+'" '+(cks[o.no]?'checked':'')+'></td>';
+h+='<td>'+o.no+'</td><td>'+(o.ct||'-')+'</td><td>'+(o.cu||'-')+'</td><td>'+(o.qm?o.qm.toFixed(2):'-')+'</td>';
+h+='<td>'+(o.prc?'$'+o.prc:'-')+'</td><td>'+(o.am?'$'+Math.round(o.am).toLocaleString():'-')+'</td>';
+h+='<td><button class="btn b1" onclick="sl(\''+o.no+'\')">Select</button> <button class="btn b4" onclick="edit(\''+o.no+'\')">Edit</button></td></tr>';
+}
+}
+b.innerHTML=h||'<tr><td colspan="8" style="text-align:center;color:#999">No data</td></tr>';
+}
+
+function sa(a){
+var cs=document.querySelectorAll('.ck');
+for(var i=0;i<cs.length;i++){cks[cs[i].value]=a;cs[i].checked=a;}
+}
+
+function sl(no){
+sel=null;
+for(var i=0;i<d.length;i++)if(d[i].no===no){sel=d[i];break;}
+show('Selected '+no,'k');
+go(4);
+}
+
+function edit(no){
+ede=no;
+var o=null;
+for(var i=0;i<d.length;i++)if(d[i].no===no){o=d[i];break;}
+if(!o)return;
+var h='<p><b>Invoice No:</b> '+o.no+'</p>';
+h+='<p>Country: <input type="text" id="ect" value="'+(o.ct||'')+'" style="width:200px"></p>';
+h+='<p>Customer: <input type="text" id="ecu" value="'+(o.cu||'')+'" style="width:300px"></p>';
+h+='<p>Product: <input type="text" id="epr" value="'+(o.pr||'')+'" style="width:200px"></p>';
+h+='<p>Spec: <input type="text" id="esp" value="'+(o.sp||'')+'" style="width:150px"></p>';
+h+='<p>Qty (MT): <input type="number" id="eqm" value="'+(o.qm||'')+'" step="0.001" style="width:150px"></p>';
+h+='<p>Unit Price: <input type="number" id="epc" value="'+(o.prc||'')+'" step="0.01" style="width:150px"></p>';
+h+='<p>Amount: <input type="number" id="eam" value="'+(o.am||'')+'" step="0.01" style="width:150px"></p>';
+document.getElementById('ec').innerHTML=h;
+document.getElementById('em').className='modal a';
+}
+
+function sv(){
+if(!ede)return;
+var o=null;
+for(var i=0;i<d.length;i++)if(d[i].no===ede){o=d[i];break;}
+if(!o)return;
+o.ct=document.getElementById('ect').value;
+o.cu=document.getElementById('ecu').value;
+o.pr=document.getElementById('epr').value;
+o.sp=document.getElementById('esp').value;
+o.qm=parseFloat(document.getElementById('eqm').value)||0;
+o.prc=parseFloat(document.getElementById('epc').value)||0;
+o.am=parseFloat(document.getElementById('eam').value)||0;
+if(!o.am&&o.qm&&o.prc)o.am=o.qm*o.prc;
+localStorage.setItem('wx',JSON.stringify(d));
+document.getElementById('em').className='modal';
+show('Saved','k');
+up();
+tb();
+edtb();
+}
+
+function edtb(){
+var b=document.getElementById('ed'),h='';
+for(var i=0;i<d.length;i++){
+var o=d[i];
+h+='<tr><td>'+o.no+'</td>';
+h+='<td contenteditable="true" class="ed" onblur="upd(\''+o.no+'\',\'ct\',this)">'+(o.ct||'')+'</td>';
+h+='<td contenteditable="true" class="ed" onblur="upd(\''+o.no+'\',\'cu\',this)">'+(o.cu||'')+'</td>';
+h+='<td contenteditable="true" class="ed" onblur="upd(\''+o.no+'\',\'pr\',this)">'+(o.pr||'')+'</td>';
+h+='<td contenteditable="true" class="ed" onblur="upd(\''+o.no+'\',\'sp\',this)">'+(o.sp||'')+'</td>';
+h+='<td contenteditable="true" class="ed" onblur="upd(\''+o.no+'\',\'qm\',this)">'+(o.qm||'')+'</td>';
+h+='<td contenteditable="true" class="ed" onblur="upd(\''+o.no+'\',\'prc\',this)">'+(o.prc||'')+'</td>';
+h+='<td contenteditable="true" class="ed" onblur="upd(\''+o.no+'\',\'am\',this)">'+(o.am||'')+'</td>';
+h+='<td><button class="btn b3" onclick="del1(\''+o.no+'\')">Delete</button></td></tr>';
+}
+b.innerHTML=h||'<tr><td colspan="9" style="text-align:center;color:#999">No data</td></tr>';
+}
+
+function upd(no,f,el){
+var o=null;
+for(var i=0;i<d.length;i++)if(d[i].no===no){o=d[i];break;}
+if(!o)return;
+var v=el.textContent.trim();
+if(f==='qm'||f==='prc'||f==='am')v=parseFloat(v)||0;
+o[f]=v;
+if(f==='qm'||f==='prc')o.am=o.qm*o.prc;
+localStorage.setItem('wx',JSON.stringify(d));
+up();
+tb();
+show('Saved','k');
+}
+
+function del1(no){
+if(!confirm('Delete '+no+' ?'))return;
+for(var i=0;i<d.length;i++)if(d[i].no===no){d.splice(i,1);break;}
+localStorage.setItem('wx',JSON.stringify(d));
+show('Deleted','k');
+up();
+tb();
+edtb();
+}
+
+function del(){
+var cs=document.querySelectorAll('.ck');
+var c=0;
+for(var i=cs.length-1;i>=0;i--){
+if(cs[i].checked){
+var no=cs[i].value;
+for(var j=0;j<d.length;j++)if(d[j].no===no){d.splice(j,1);break;}
+c++;
+}
+}
+if(c===0){show('Please select first','e');return;}
+localStorage.setItem('wx',JSON.stringify(d));
+show('Deleted '+c+' invoices','k');
+up();
+tb();
+edtb();
+}
+
+function ul(){
+var s=document.getElementById('gs').value.toLowerCase(),l=document.getElementById('iv'),h='';
+for(var i=0;i<d.length;i++){
+var o=d[i];
+if(!s||o.no.toLowerCase().indexOf(s)>=0||(o.cu||'').toLowerCase().indexOf(s)>=0){
+var c='it'+(sel&&sel.no===o.no?' s':'');
+h+='<div class="'+c+'" onclick="ss(\''+o.no+'\')"><b>'+o.no+'</b> '+(o.ct||'')+' '+(o.cu||'')+'</div>';
+}
+}
+l.innerHTML=h||'<div style="padding:15px;text-align:center;color:#999">No data</div>';
+}
+
+function ss(no){
+sel=null;
+for(var i=0;i<d.length;i++)if(d[i].no===no){sel=d[i];break;}
+ul();
+show('Selected '+no,'k');
+}
+
+function gn(){
+if(!sel){show('Please select invoice','e');return;}
+var c1=document.getElementById('cb1').checked,c2=document.getElementById('cb2').checked;
+if(!c1&&!c2){show('Please select at least one document type','e');return;}
+var co=document.getElementById('co').value==='1'?'LAIWU MANHING VEGETABLES FRUITS AND PROVISIONS PROCESSING CO.,LTD.':'LAIWU MANHING VEGETABLES FRUITS CORPORATION';
+var ad=document.getElementById('ad').value;
+var po=document.getElementById('po').value;
+var dt=new Date().toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}).replace(',','');
+var h='<div style="max-width:700px;font-family:Georgia,serif">';
+
+// Commercial Invoice
+if(c1){
+h+='<div style="text-align:center;border-bottom:2px solid #000;padding:15px;margin-bottom:20px"><h2 style="margin:0">COMMERCIAL INVOICE</h2><p style="margin:5px 0;font-size:13px">'+co+'</p><p style="margin:5px 0;font-size:13px">'+ad+'</p></div>';
+h+='<div style="display:flex;justify-content:space-between;margin-bottom:15px"><div><p><b>TO:</b> '+(sel.cu||sel.cn||'TO ORDER')+'</p></div><div style="text-align:right"><p><b>INV NO:</b> '+sel.no+'</p><p><b>DATE:</b> '+dt+'</p>'+(sel.sc?'<p><b>SC/LC NO:</b> '+sel.sc+'</p>':'')+'</div></div>';
+h+='<p><b>PORT OF LOADING:</b> '+po+'</p>'+(sel.pt?'<p><b>DESTINATION PORT:</b> '+sel.pt+'</p>':'');
+h+='<table style="width:100%;border-collapse:collapse;margin:20px 0"><tr style="background:#f0f0f0"><th style="border:1px solid #000;padding:8px">MARKS</th><th style="border:1px solid #000;padding:8px">DESCRIPTION</th><th style="border:1px solid #000;padding:8px">QTY</th><th style="border:1px solid #000;padding:8px">UNIT PRICE</th><th style="border:1px solid #000;padding:8px">AMOUNT</th></tr>';
+h+='<tr><td style="border:1px solid #000;padding:8px">N/M</td><td style="border:1px solid #000;padding:8px">'+(sel.pr||'FRESH GINGER')+'<br>SIZE: '+(sel.sp||'200G+ AND UP')+'</td><td style="border:1px solid #000;padding:8px;text-align:center">'+(sel.qm?sel.qm.toFixed(3):'-')+' MTS</td><td style="border:1px solid #000;padding:8px;text-align:center">USD '+(sel.prc?sel.prc.toFixed(2):'-')+'/MT</td><td style="border:1px solid #000;padding:8px;text-align:center">USD '+(sel.am?sel.am.toFixed(2):'-')+'</td></tr></table>';
+h+='<p><b>TOTAL AMOUNT: USD '+(sel.am?sel.am.toFixed(2):'-')+'</b></p>';
+h+='<p style="margin-top:20px"><b>WE HEREBY CERTIFY THAT THE MERCHANDISE IS OF CHINA ORIGIN.</b></p>';
+h+='<div style="margin-top:40px;text-align:right"><div style="border-top:1px solid #000;width:300px;padding-top:5px">'+co+'</div></div>';
+}
+
+// Packing List
+if(c2){
+var ct=sel.qm?Math.round(sel.qm*1000/20):0,nw=sel.qm?(sel.qm*1000).toFixed(0):0,gw=sel.qm?Math.round(sel.qm*1000*1.08):0;
+h+='<div style="page-break-before:always;text-align:center;border-bottom:2px solid #000;padding:15px;margin-bottom:20px"><h2 style="margin:0">PACKING LIST</h2><p style="margin:5px 0;font-size:13px">'+co+'</p><p style="margin:5px 0;font-size:13px">'+ad+'</p></div>';
+h+='<div style="display:flex;justify-content:space-between;margin-bottom:15px"><div><p><b>TO:</b> '+(sel.cu||sel.cn||'TO ORDER')+'</p></div><div style="text-align:right"><p><b>INV NO:</b> '+sel.no+'</p><p><b>DATE:</b> '+dt+'</p>'+(sel.sc?'<p><b>SC/LC NO:</b> '+sel.sc+'</p>':'')+'</div></div>';
+h+='<p><b>PORT OF LOADING:</b> '+po+'</p>';
+h+='<table style="width:100%;border-collapse:collapse;margin:20px 0"><tr style="background:#f0f0f0"><th style="border:1px solid #000;padding:8px">MARKS</th><th style="border:1px solid #000;padding:8px">DESCRIPTION</th><th style="border:1px solid #000;padding:8px">QTY</th><th style="border:1px solid #000;padding:8px">N.W.</th><th style="border:1px solid #000;padding:8px">G.W.</th></tr>';
+h+='<tr><td style="border:1px solid #000;padding:8px">N/M</td><td style="border:1px solid #000;padding:8px">'+(sel.pr||'FRESH GINGER')+'<br>SIZE: '+(sel.sp||'200G+ AND UP')+'<br>PACKING: '+(sel.pk||ct+' CARTONS')+'</td><td style="border:1px solid #000;padding:8px;text-align:center">'+(sel.qm?sel.qm.toFixed(3):'-')+' MTS</td><td style="border:1px solid #000;padding:8px;text-align:center">'+nw+' KGS</td><td style="border:1px solid #000;padding:8px;text-align:center">'+gw+' KGS</td></tr></table>';
+h+='<p><b>TOTAL: '+ct+' CARTONS ONLY</b></p>';
+h+='<div style="margin-top:40px;text-align:right"><div style="border-top:1px solid #000;width:300px;padding-top:5px">'+co+'</div></div>';
+}
+h+='</div>';
+document.getElementById('pv').innerHTML=h;
+show('Generated','k');
+}
+
+function dl(){
+var c=document.getElementById('pv').innerHTML;
+if(!c){show('Please generate first','e');return;}
+var b=new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body>'+c+'</body></html>'],{type:'application/msword'});
+var u=URL.createObjectURL(b);
+var a=document.createElement('a');a.href=u;a.download=(sel?sel.no:'invoice')+'.doc';a.click();
+URL.revokeObjectURL(u);
+show('Downloaded','k');
+}
+
+function dlpdf(){
+if(!document.getElementById('pv').innerHTML){show('Please generate first','e');return;}
+show('Use browser print function, select Save as PDF','k');
+setTimeout(function(){window.print();},500);
+}
+
+function cp(){
+var c=document.getElementById('pv').innerText;
+if(!c){show('Please generate first','e');return;}
+navigator.clipboard.writeText(c).then(function(){show('Copied','k');},function(){show('Copy failed','e');});
+}
+
+function dlExcel(){
+if(!sel){show('Please generate first','e');return;}
+var c1=document.getElementById('cb1').checked;
+var c2=document.getElementById('cb2').checked;
+var co=document.getElementById('co').value==='1'?'LAIWU MANHING VEGETABLES FRUITS AND PROVISIONS PROCESSING CO.,LTD.':'LAIWU MANHING VEGETABLES FRUITS CORPORATION';
+var ad=document.getElementById('ad').value;
+var po=document.getElementById('po').value;
+var dt=new Date().toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}).replace(',','');
+var wb=XLSX.utils.book_new();
+
+if(c1){
+var ciData=[
+['COMMERCIAL INVOICE'],
+[''],
+['Exporter:',co],
+['Address:',ad],
+[''],
+['Invoice No:',sel.no],
+['Date:',dt],
+['Port of Loading:',po],
+[''],
+['To:',sel.cu||sel.cn||'TO ORDER'],
+[''],
+['MARKS','DESCRIPTION','QTY (MT)','UNIT PRICE (USD/MT)','AMOUNT (USD)'],
+['N/M',(sel.pr||'FRESH GINGER')+' SIZE: '+(sel.sp||'200G+ AND UP'),sel.qm?sel.qm.toFixed(3):'-',sel.prc?sel.prc.toFixed(2):'-',sel.am?sel.am.toFixed(2):'-'],
+[''],
+['TOTAL AMOUNT:','USD '+(sel.am?sel.am.toFixed(2):'0.00')],
+[''],
+['ORIGIN: CHINA']
+];
+var ciWs=XLSX.utils.aoa_to_sheet(ciData);
+XLSX.utils.book_append_sheet(wb,ciWs,'Commercial Invoice');
+}
+
+if(c2){
+var ct=sel.qm?Math.round(sel.qm*1000/20):0;
+var nw=sel.qm?(sel.qm*1000).toFixed(0):0;
+var gw=sel.qm?Math.round(sel.qm*1000*1.08):0;
+var plData=[
+['PACKING LIST'],
+[''],
+['Exporter:',co],
+['Address:',ad],
+[''],
+['Invoice No:',sel.no],
+['Date:',dt],
+['Port of Loading:',po],
+[''],
+['To:',sel.cu||sel.cn||'TO ORDER'],
+[''],
+['MARKS','DESCRIPTION','QTY (MT)','N.W. (KGS)','G.W. (KGS)'],
+['N/M',(sel.pr||'FRESH GINGER')+' SIZE: '+(sel.sp||'200G+ AND UP'),sel.qm?sel.qm.toFixed(3):'-',nw,gw],
+[''],
+['TOTAL CARTONS:',ct+' CTNS'],
+[''],
+['ORIGIN: CHINA']
+];
+var plWs=XLSX.utils.aoa_to_sheet(plData);
+XLSX.utils.book_append_sheet(wb,plWs,'Packing List');
+}
+
+var detailData=[
+['INVOICE DETAILS'],
+[''],
+['Invoice No',sel.no],
+['Customer',sel.cu||''],
+['Consignee',sel.cn||''],
+['Country',sel.ct||''],
+['Destination Port',sel.pt||''],
+['Product',sel.pr||''],
+['Specification',sel.sp||''],
+['Packing',sel.pk||''],
+['Quantity (MT)',sel.qm||''],
+['Unit Price (USD)',sel.prc||''],
+['Amount (USD)',sel.am||''],
+['Port of Loading',po],
+['Exporter',co]
+];
+var detailWs=XLSX.utils.aoa_to_sheet(detailData);
+XLSX.utils.book_append_sheet(wb,detailWs,'Details');
+
+var fn=(sel.no||'invoice')+'_'+dt.replace(/ /g,'')+'.xlsx';
+XLSX.writeFile(wb,fn);
+show('Excel exported','k');
+}
+
+function ex(){
+if(!d.length){show('No data','e');return;}
+var w=XLSX.utils.book_new();
+var j=[];
+for(var i=0;i<d.length;i++)j.push({Invoice_No:d[i].no,Buyer_Code:d[i].bc,SC_LC:d[i].sc,Customer:d[i].cu,Consignee:d[i].cn,Country:d[i].ct,Dest_Port:d[i].pt,Product:d[i].pr,Spec:d[i].sp,Packing:d[i].pk,Qty_MT:d[i].qm,Unit_Price:d[i].prc,Amount:d[i].am});
+var s=XLSX.utils.json_to_sheet(j);
+XLSX.utils.book_append_sheet(w,s,'Invoice Data');
+XLSX.writeFile(w,'Invoice_Data_'+new Date().toISOString().split('T')[0]+'.xlsx');
+show('Exported','k');
+}
+
+function expHTML(){
+if(!d.length){show('No data','e');return;}
+var h='<html><head><meta charset="utf-8"><title>Invoice List</title>';
+h+='<style>table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:8px}th{background:#f0f0f0}</style></head><body>';
+h+='<h1>Invoice List - '+new Date().toLocaleDateString()+'</h1>';
+h+='<table><tr><th>Invoice No</th><th>Country</th><th>Customer</th><th>Product</th><th>Spec</th><th>Qty (MT)</th><th>Unit Price</th><th>Amount</th></tr>';
+for(var i=0;i<d.length;i++){
+var o=d[i];
+h+='<tr><td>'+o.no+'</td><td>'+(o.ct||'')+'</td><td>'+(o.cu||'')+'</td><td>'+(o.pr||'')+'</td><td>'+(o.sp||'')+'</td>';
+h+='<td>'+(o.qm?o.qm.toFixed(3):'')+'</td><td>'+(o.prc?'$'+o.prc:'')+'</td><td>'+(o.am?'$'+Math.round(o.am).toLocaleString():'')+'</td></tr>';
+}
+h+='</table></body></html>';
+var b=new Blob([h],{type:'text/html'});
+var u=URL.createObjectURL(b);
+var a=document.createElement('a');a.href=u;a.download='Invoice_List_'+new Date().toISOString().split('T')[0]+'.html';a.click();
+URL.revokeObjectURL(u);
+show('Exported','k');
+}
+
+function show(m,t){
+var x=document.getElementById('ts');
+x.textContent=m;
+x.className='ts '+(t==='k'?'k':'e');
+setTimeout(function(){x.className='ts';},3000);
+}
+
+init();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</body>
+</html>
